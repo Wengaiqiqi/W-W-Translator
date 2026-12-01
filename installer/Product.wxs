@@ -1,0 +1,122 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Product Id="9B29E487-038C-4BCE-96E9-BB37EF8B6465"
+           Name="W&amp;W 翻译" Manufacturer="W&amp;W" Version="1.0.18"
+           Language="2052" Codepage="936"
+           UpgradeCode="F57499E9-58E7-406C-8E56-FA6CFC61F80A">
+    <Package InstallerVersion="500" Platform="x64" Compressed="yes"
+             InstallScope="perUser" InstallPrivileges="limited" SummaryCodepage="936" />
+    <MajorUpgrade DowngradeErrorMessage="已安装更新版本的 W&amp;W 翻译。"
+                  Schedule="afterInstallInitialize" />
+    <MediaTemplate EmbedCab="yes" />
+    <Icon Id="AppIcon.ico" SourceFile="$(var.PayloadDir)\app.ico" />
+    <Property Id="ARPPRODUCTICON" Value="AppIcon.ico" />
+    <Property Id="ARPNOMODIFY" Value="1" />
+    <Property Id="INSTALLFOLDER" Secure="yes" />
+    <Property Id="CREATE_DESKTOP_SHORTCUT" Secure="yes" />
+    <Property Id="PREVIOUSINSTALLFOLDER">
+      <RegistrySearch Id="FindPreviousInstallFolder" Root="HKCU" Key="Software\W&amp;W\Translate"
+                      Name="InstallDir" Type="raw" Win64="yes" />
+    </Property>
+    <Property Id="PREVIOUSDESKTOPSHORTCUT">
+      <RegistrySearch Id="FindPreviousDesktopShortcut" Root="HKCU" Key="Software\W&amp;W\Translate"
+                      Name="DesktopShortcut" Type="raw" Win64="yes" />
+    </Property>
+    <SetProperty Id="INSTALLFOLDER" Value="[PREVIOUSINSTALLFOLDER]" Before="CostInitialize" Sequence="both">
+      PREVIOUSINSTALLFOLDER AND NOT INSTALLFOLDER
+    </SetProperty>
+    <SetProperty Id="CREATE_DESKTOP_SHORTCUT" Value="1" After="AppSearch" Sequence="ui">
+      PREVIOUSDESKTOPSHORTCUT = "#1" AND NOT CREATE_DESKTOP_SHORTCUT
+    </SetProperty>
+
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="LocalAppDataFolder">
+        <Directory Id="INSTALLFOLDER" Name="W&amp;W 翻译">
+          <Component Id="AppFiles" Guid="097B402D-F694-4C56-A9D8-83C7344C0599" Win64="yes">
+            <File Id="AppExe" Source="$(var.PayloadDir)\global_transcriber.exe" />
+            <File Id="AppManifest" Source="$(var.PayloadDir)\global_transcriber.exe.manifest" />
+            <Shortcut Id="StartMenuShortcut" Directory="ProgramMenuFolder" Name="W&amp;W 翻译"
+                      Target="[#AppExe]" WorkingDirectory="INSTALLFOLDER" Icon="AppIcon.ico" IconIndex="0" />
+            <RegistryValue Root="HKCU" Key="Software\W&amp;W\Translate" Name="InstallDir"
+                           Type="string" Value="[INSTALLFOLDER]" KeyPath="yes" />
+            <RemoveFolder Id="RemoveAppFolder" On="uninstall" />
+          </Component>
+        </Directory>
+      </Directory>
+      <Directory Id="ProgramMenuFolder" />
+      <Directory Id="DesktopFolder">
+        <Component Id="DesktopShortcut" Guid="4E113912-1F24-4D9A-B718-44CBAB4483B0" Win64="yes">
+          <Shortcut Id="DesktopLink" Name="W&amp;W 翻译" Target="[INSTALLFOLDER]global_transcriber.exe"
+                    WorkingDirectory="INSTALLFOLDER" Icon="AppIcon.ico" IconIndex="0" />
+          <RegistryValue Root="HKCU" Key="Software\W&amp;W\Translate" Name="DesktopShortcut"
+                         Type="integer" Value="1" KeyPath="yes" />
+        </Component>
+      </Directory>
+    </Directory>
+    <Feature Id="Main" Title="W&amp;W 翻译" Level="1" Absent="disallow">
+      <ComponentRef Id="AppFiles" />
+      <Feature Id="DesktopIntegration" Level="2" Display="hidden" AllowAdvertise="no">
+        <Condition Level="1">CREATE_DESKTOP_SHORTCUT = "1"</Condition>
+        <ComponentRef Id="DesktopShortcut" />
+      </Feature>
+    </Feature>
+
+    <Binary Id="AppLogo" SourceFile="$(var.PayloadDir)\app.ico" />
+    <UI>
+      <TextStyle Id="WixUI_Font_Normal" FaceName="Microsoft YaHei UI" Size="9" />
+      <TextStyle Id="WixUI_Font_Bigger" FaceName="Microsoft YaHei UI" Size="13" />
+      <TextStyle Id="WixUI_Font_Title" FaceName="Microsoft YaHei UI" Size="9" Bold="yes" />
+      <TextStyle Id="InstallTitle" FaceName="Microsoft YaHei UI" Size="14" Bold="yes" />
+      <Property Id="DefaultUIFont" Value="WixUI_Font_Normal" />
+      <Property Id="WixUI_Mode" Value="Minimal" />
+      <Property Id="WIXUI_INSTALLDIR" Value="INSTALLFOLDER" />
+      <UIRef Id="WixUI_Common" />
+      <DialogRef Id="BrowseDlg" />
+      <DialogRef Id="ErrorDlg" />
+      <DialogRef Id="FatalError" />
+      <DialogRef Id="FilesInUse" />
+      <DialogRef Id="MsiRMFilesInUse" />
+      <DialogRef Id="PrepareDlg" />
+      <DialogRef Id="ProgressDlg" />
+      <DialogRef Id="ResumeDlg" />
+      <DialogRef Id="UserExit" />
+      <Dialog Id="InstallWelcome" Width="350" Height="190" Title="[ProductName] 安装程序" NoMinimize="yes">
+        <Control Id="Logo" Type="Icon" X="22" Y="15" Width="42" Height="42"
+                 IconSize="48" FixedSize="yes" Text="AppLogo" />
+        <Control Id="Title" Type="Text" X="78" Y="24" Width="250" Height="28" NoPrefix="yes">
+          <Text>{\InstallTitle}安装 [ProductName]</Text>
+        </Control>
+        <Control Id="FolderLabel" Type="Text" X="22" Y="67" Width="150" Height="15" Text="安装目录" />
+        <Control Id="Folder" Type="PathEdit" X="22" Y="85" Width="242" Height="18"
+                 Property="WIXUI_INSTALLDIR" Indirect="yes" />
+        <Control Id="Browse" Type="PushButton" X="274" Y="85" Width="55" Height="18" Text="浏览…">
+          <Publish Property="_BrowseProperty" Value="[WIXUI_INSTALLDIR]" Order="1">1</Publish>
+          <Publish Event="SpawnDialog" Value="BrowseDlg" Order="2">1</Publish>
+        </Control>
+        <Control Id="DesktopShortcut" Type="CheckBox" X="22" Y="118" Width="165" Height="16"
+                 Property="CREATE_DESKTOP_SHORTCUT" CheckBoxValue="1" Text="创建桌面快捷方式" />
+        <Control Id="Divider" Type="Line" X="0" Y="150" Width="350" Height="0" />
+        <Control Id="Install" Type="PushButton" X="216" Y="162" Width="55" Height="17"
+                 Default="yes" Text="安装">
+          <Publish Event="SetTargetPath" Value="[WIXUI_INSTALLDIR]" Order="1">1</Publish>
+          <Publish Event="AddLocal" Value="DesktopIntegration" Order="2">CREATE_DESKTOP_SHORTCUT = "1"</Publish>
+          <Publish Event="Remove" Value="DesktopIntegration" Order="3">CREATE_DESKTOP_SHORTCUT &lt;&gt; "1"</Publish>
+          <Publish Event="EndDialog" Value="Return" Order="4">1</Publish>
+        </Control>
+        <Control Id="Cancel" Type="PushButton" X="281" Y="162" Width="55" Height="17"
+                 Cancel="yes" Text="取消">
+          <Publish Event="EndDialog" Value="Exit">1</Publish>
+        </Control>
+      </Dialog>
+      <InstallUISequence>
+        <Show Dialog="InstallWelcome" Before="ProgressDlg">NOT Installed</Show>
+      </InstallUISequence>
+      <Publish Dialog="ExitDialog" Control="Finish" Event="EndDialog" Value="Return" Order="999">1</Publish>
+      <Publish Dialog="MaintenanceWelcomeDlg" Control="Next" Event="NewDialog" Value="MaintenanceTypeDlg">1</Publish>
+      <Publish Dialog="MaintenanceTypeDlg" Control="RepairButton" Event="NewDialog" Value="VerifyReadyDlg">1</Publish>
+      <Publish Dialog="MaintenanceTypeDlg" Control="RemoveButton" Event="NewDialog" Value="VerifyReadyDlg">1</Publish>
+      <Publish Dialog="MaintenanceTypeDlg" Control="Back" Event="NewDialog" Value="MaintenanceWelcomeDlg">1</Publish>
+      <Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog" Value="MaintenanceTypeDlg">1</Publish>
+    </UI>
+  </Product>
+</Wix>

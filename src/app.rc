@@ -1,0 +1,27 @@
+#pragma code_page(65001)
+
+#include <winver.h>
+#include "resource.h"
+
+IDI_APP_ICON ICON "src\\app.ico"
+
+VS_VERSION_INFO VERSIONINFO
+ FILEVERSION 1,0,18,0
+ PRODUCTVERSION 1,0,18,0
+ FILEOS VOS_NT_WINDOWS32
+ FILETYPE VFT_APP
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "080404b0"
+        BEGIN
+            VALUE "FileDescription", GT_APP_NAME_W
+            VALUE "FileVersion", "1.0.18.0"
+            VALUE "ProductName", GT_APP_NAME_W
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x0804, 1200
+    END
+END
