@@ -38,6 +38,7 @@ typedef enum {
     HIT_BTN_STEP_PLUS,
     HIT_SW_SELECTION,
     HIT_SW_AUTO_TRANS,
+    HIT_SW_STARTUP,
     HIT_BTN_RESET_PROMPTS,
     HIT_INPUT_REWRITE_PROMPT,
     HIT_INPUT_TRANSLATE_PROMPT,
@@ -84,6 +85,8 @@ typedef struct {
     RECT rc_card_selection;
     RECT rc_sw_sel;
     RECT rc_sw_auto;
+    RECT rc_card_startup;
+    RECT rc_sw_startup;
 
     /* Tab 2 */
     RECT rc_card2_a;
@@ -107,6 +110,7 @@ static HWND g_hwnd_dropdown = NULL;
 static SettingsChangedCallback g_on_changed = NULL;
 
 static AppConfig g_draft_cfg;
+static bool g_draft_startup_enabled;
 static int  g_active_tab = 0;
 static bool g_show_key = false;
 static bool g_testing_api = false;
@@ -390,6 +394,11 @@ static void compute_layout(HWND hwnd, SettingsLayout *ly) {
                                  ly->rc_timeout.right - dpi_scale(8, dpi), step_y + step_h };
     ly->rc_step_minus = (RECT){ ly->rc_timeout.left - dpi_scale(6, dpi) - step_btn_w, step_y,
                                 ly->rc_timeout.left - dpi_scale(6, dpi), step_y + step_h };
+
+    int startup_y = ly->rc_timeout.bottom + dpi_scale(20, dpi);
+    ly->rc_card_startup = (RECT){ cx, startup_y, cx + cw, startup_y + group_row_h };
+    sw_y = startup_y + (group_row_h - sw_h) / 2;
+    ly->rc_sw_startup = (RECT){ sw_x, sw_y, control_right, sw_y + sw_h };
 
     /* Tab 2 */
     int card2_h = (content_bottom - cy - dpi_scale(14, dpi)) / 2;
@@ -929,6 +938,14 @@ static void paint_settings(HWND hwnd, HDC hdc_out, const RECT *damage) {
                          g_hover_hit == HIT_INPUT_TIMEOUT, false);
         ui_draw_text(&cv, L"ms", ly.rc_timeout_unit, g_f_body, UI_COL_TEXT_SEC, DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
         draw_soft_button(&cv, ly.rc_step_plus, dpi, L"+", false, g_hover_hit == HIT_BTN_STEP_PLUS, false);
+
+        ui_shadow_rrect(&cv, ly.rc_card_startup, card_rad, (float)dpi_scale(6, dpi), dpi_scale(2, dpi), RGB(15, 23, 42), 14);
+        ui_fill_rrect(&cv, ly.rc_card_startup, card_rad, UI_COL_CARD, 255);
+        ui_stroke_rrect(&cv, ly.rc_card_startup, card_rad, 1.0f, UI_COL_CARD_BORDER, 255);
+        ui_draw_text(&cv, L"开机自启",
+                     (RECT){ lx, ly.rc_sw_startup.top, ly.rc_sw_startup.left - inset, ly.rc_sw_startup.bottom },
+                     g_f_bold, UI_COL_TEXT, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+        ui_draw_switch(&cv, ly.rc_sw_startup, g_draft_startup_enabled, g_hover_hit == HIT_SW_STARTUP, false);
     } else {
         ui_shadow_rrect(&cv, ly.rc_card2_a, card_rad, (float)dpi_scale(6, dpi), dpi_scale(2, dpi), RGB(15, 23, 42), 14);
         ui_fill_rrect(&cv, ly.rc_card2_a, card_rad, UI_COL_CARD, 255);
@@ -991,6 +1008,7 @@ static HitId hit_test_settings(const SettingsLayout *ly, POINT pt) {
         if (PtInRect(&ly->rc_step_plus, pt)) return HIT_BTN_STEP_PLUS;
         if (PtInRect(&ly->rc_sw_sel, pt)) return HIT_SW_SELECTION;
         if (g_draft_cfg.selection_translate_enabled && PtInRect(&ly->rc_sw_auto, pt)) return HIT_SW_AUTO_TRANS;
+        if (PtInRect(&ly->rc_card_startup, pt)) return HIT_SW_STARTUP;
     } else {
         if (PtInRect(&ly->rc_reset_prompts, pt)) return HIT_BTN_RESET_PROMPTS;
         if (PtInRect(&ly->rc_rewrite_box, pt)) return HIT_INPUT_REWRITE_PROMPT;
@@ -1021,6 +1039,7 @@ static void invalidate_hit(HWND hwnd, const SettingsLayout *ly, HitId hit) {
         case HIT_BTN_STEP_PLUS: bounds = &ly->rc_step_plus; break;
         case HIT_SW_SELECTION: bounds = &ly->rc_sw_sel; break;
         case HIT_SW_AUTO_TRANS: bounds = &ly->rc_sw_auto; break;
+        case HIT_SW_STARTUP: bounds = &ly->rc_sw_startup; break;
         case HIT_BTN_RESET_PROMPTS: bounds = &ly->rc_reset_prompts; break;
         case HIT_INPUT_REWRITE_PROMPT: bounds = &ly->rc_rewrite_box; break;
         case HIT_INPUT_TRANSLATE_PROMPT: bounds = &ly->rc_translate_box; break;
@@ -1243,6 +1262,11 @@ static void handle_click_action(HWND hwnd, HitId hit) {
             InvalidateRect(hwnd, NULL, FALSE);
             break;
 
+        case HIT_SW_STARTUP:
+            g_draft_startup_enabled = !g_draft_startup_enabled;
+            InvalidateRect(hwnd, NULL, FALSE);
+            break;
+
         case HIT_BTN_RESET_PROMPTS: {
             AppConfig def_cfg;
             config_set_defaults(&def_cfg);
@@ -1258,7 +1282,12 @@ static void handle_click_action(HWND hwnd, HitId hit) {
             sync_visible_edits_to_draft(hwnd);
             if (config_update_and_save(&g_draft_cfg)) {
                 if (g_on_changed) g_on_changed();
-                set_status(1, L"✓ 设置已保存并立即生效");
+                if (g_draft_startup_enabled != config_startup_enabled() &&
+                    !config_set_startup_enabled(g_draft_startup_enabled)) {
+                    set_status(2, L"其他设置已保存，开机自启设置失败。");
+                } else {
+                    set_status(1, L"✓ 设置已保存并立即生效");
+                }
             } else {
                 set_status(2, L"✗ 保存 config.json 失败，请检查目录写入权限");
             }
@@ -1277,6 +1306,7 @@ static LRESULT CALLBACK settings_wnd_proc(HWND hwnd, UINT msg, WPARAM wParam, LP
             refresh_window_icons(hwnd, dpi);
 
             config_get_snapshot(&g_draft_cfg);
+            g_draft_startup_enabled = config_startup_enabled();
             InterlockedIncrement(&g_test_api_seq);
             g_active_tab = 0;
             g_show_key = false;

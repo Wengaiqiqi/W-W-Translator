@@ -844,6 +844,12 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PWSTR lpCmdLin
     (void)hPrevInstance;
     (void)nCmdShow;
 
+    if (wcscmp(lpCmdLine, L"--remove-startup") == 0)
+        return config_set_startup_enabled(false) ? 0 : 1;
+    if (wcscmp(lpCmdLine, L"--refresh-startup") == 0)
+        return !config_startup_enabled() || config_set_startup_enabled(true) ? 0 : 1;
+    bool start_silent = wcsstr(lpCmdLine, L"--silent") || wcsstr(lpCmdLine, L"--background");
+
     wchar_t desk_name[64] = L"Default";
     HDESK hDesk = GetThreadDesktop(GetCurrentThreadId());
     if (hDesk) {
@@ -858,7 +864,7 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PWSTR lpCmdLin
 
     HANDLE hMutex = CreateMutexW(NULL, TRUE, mutex_name);
     if (hMutex && GetLastError() == ERROR_ALREADY_EXISTS) {
-        HWND existing = FindWindowW(MAIN_WND_CLASS_W, NULL);
+        HWND existing = start_silent ? NULL : FindWindowW(MAIN_WND_CLASS_W, NULL);
         if (existing) {
             AllowSetForegroundWindow(ASFW_ANY);
             PostMessageW(existing, WM_APP_OPEN_SETTINGS, 0, 0);
@@ -866,9 +872,6 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PWSTR lpCmdLin
         CloseHandle(hMutex);
         return 0;
     }
-
-    bool start_silent = (lpCmdLine && (wcsstr(lpCmdLine, L"--silent") != NULL ||
-                                       wcsstr(lpCmdLine, L"--background") != NULL));
 
     init_dpi_awareness();
 

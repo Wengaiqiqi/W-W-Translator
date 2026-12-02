@@ -4,6 +4,8 @@
 #include <shlobj.h>
 #include <wchar.h>
 
+#pragma comment(lib, "advapi32.lib")
+
 #define DPAPI_PREFIX "dpapi:"
 #define DPAPI_PREFIX_LEN 6
 
@@ -401,4 +403,33 @@ void config_get_file_path_w(wchar_t *out, size_t cap) {
     wcsncpy(out, g_config_path, cap - 1);
     out[cap - 1] = L'\0';
     ReleaseSRWLockShared(&g_cfg_lock);
+}
+
+static const wchar_t startup_key[] = L"Software\\Microsoft\\Windows\\CurrentVersion\\Run";
+
+bool config_startup_enabled(void) {
+    return RegGetValueW(HKEY_CURRENT_USER, startup_key, GT_APP_NAME_W, RRF_RT_REG_SZ,
+                        NULL, NULL, NULL) == ERROR_SUCCESS;
+}
+
+bool config_set_startup_enabled(bool enabled) {
+    if (!enabled) {
+        LSTATUS status = RegDeleteKeyValueW(HKEY_CURRENT_USER, startup_key, GT_APP_NAME_W);
+        return status == ERROR_SUCCESS || status == ERROR_FILE_NOT_FOUND || status == ERROR_PATH_NOT_FOUND;
+    }
+
+    wchar_t command[261], exe[MAX_PATH];
+    DWORD length = GetModuleFileNameW(NULL, exe, ARRAYSIZE(exe));
+    // Windows limits a Run value's command line to 260 characters.
+    if (!length || length >= ARRAYSIZE(exe) ||
+        length + ARRAYSIZE(L"\"\" --silent") > ARRAYSIZE(command)) return false;
+    int chars = swprintf_s(command, ARRAYSIZE(command), L"\"%ls\" --silent", exe);
+
+    HKEY run;
+    if (RegCreateKeyExW(HKEY_CURRENT_USER, startup_key, 0, NULL, 0, KEY_SET_VALUE,
+                        NULL, &run, NULL) != ERROR_SUCCESS) return false;
+    LSTATUS status = RegSetValueExW(run, GT_APP_NAME_W, 0, REG_SZ, (const BYTE *)command,
+                                   (DWORD)((chars + 1) * sizeof(*command)));
+    RegCloseKey(run);
+    return status == ERROR_SUCCESS;
 }

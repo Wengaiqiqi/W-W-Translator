@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
-  <Product Id="9B29E487-038C-4BCE-96E9-BB37EF8B6465"
-           Name="W&amp;W 翻译" Manufacturer="W&amp;W" Version="1.0.18"
+  <Product Id="E9B7D7EC-6F27-4DD5-A876-681588AAA314"
+           Name="W&amp;W 翻译" Manufacturer="W&amp;W" Version="1.0.19"
            Language="2052" Codepage="936"
            UpgradeCode="F57499E9-58E7-406C-8E56-FA6CFC61F80A">
     <Package InstallerVersion="500" Platform="x64" Compressed="yes"
@@ -28,6 +28,14 @@
     <SetProperty Id="CREATE_DESKTOP_SHORTCUT" Value="1" After="AppSearch" Sequence="ui">
       PREVIOUSDESKTOPSHORTCUT = "#1" AND NOT CREATE_DESKTOP_SHORTCUT
     </SetProperty>
+    <CustomAction Id="RemoveStartup" FileKey="AppExe" ExeCommand="--remove-startup"
+                  Execute="deferred" Impersonate="yes" Return="ignore" />
+    <CustomAction Id="RefreshStartup" FileKey="AppExe" ExeCommand="--refresh-startup"
+                  Execute="commit" Impersonate="yes" Return="ignore" />
+    <InstallExecuteSequence>
+      <Custom Action="RemoveStartup" Before="RemoveFiles">Installed AND REMOVE="ALL" AND NOT UPGRADINGPRODUCTCODE</Custom>
+      <Custom Action="RefreshStartup" After="InstallFiles">WIX_UPGRADE_DETECTED AND NOT Installed</Custom>
+    </InstallExecuteSequence>
 
     <Directory Id="TARGETDIR" Name="SourceDir">
       <Directory Id="LocalAppDataFolder">

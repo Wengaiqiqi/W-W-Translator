@@ -36,5 +36,7 @@ void config_shutdown(void);
 void config_get_snapshot(AppConfig *out);
 bool config_update_and_save(const AppConfig *in);
 void config_get_file_path_w(wchar_t *out, size_t cap);
+bool config_startup_enabled(void);
+bool config_set_startup_enabled(bool enabled);
 
 #endif /* GT_CONFIG_H */

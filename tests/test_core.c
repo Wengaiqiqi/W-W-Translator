@@ -77,6 +77,37 @@ static void test_json_parser_and_escaper(void) {
     }
 }
 
+static void test_startup_registration(void) {
+    static const wchar_t run_key[] = L"Software\\Microsoft\\Windows\\CurrentVersion\\Run";
+    wchar_t fixture[80];
+    swprintf_s(fixture, ARRAYSIZE(fixture), L"Software\\WWTranslateStartupTest-%lu", GetCurrentProcessId());
+    HKEY root;
+    LSTATUS created = RegCreateKeyExW(HKEY_CURRENT_USER, fixture, 0, NULL, REG_OPTION_NON_VOLATILE,
+                                     KEY_ALL_ACCESS, NULL, &root, NULL);
+    ASSERT_TRUE(created == ERROR_SUCCESS, "create isolated startup test registry");
+    if (created != ERROR_SUCCESS) return;
+    LSTATUS redirected = RegOverridePredefKey(HKEY_CURRENT_USER, root);
+    ASSERT_TRUE(redirected == ERROR_SUCCESS, "redirect HKCU in the test process");
+    if (redirected == ERROR_SUCCESS) {
+        ASSERT_TRUE(!config_startup_enabled(), "startup defaults to disabled");
+        ASSERT_TRUE(config_set_startup_enabled(true), "enable startup");
+        ASSERT_TRUE(config_startup_enabled(), "read enabled startup");
+
+        wchar_t command[261], exe[MAX_PATH], expected[261];
+        GetModuleFileNameW(NULL, exe, ARRAYSIZE(exe));
+        _snwprintf_s(expected, ARRAYSIZE(expected), _TRUNCATE, L"\"%ls\" --silent", exe);
+        DWORD bytes = sizeof(command);
+        ASSERT_TRUE(RegGetValueW(HKEY_CURRENT_USER, run_key, GT_APP_NAME_W, RRF_RT_REG_SZ,
+                                 NULL, command, &bytes) == ERROR_SUCCESS &&
+                    wcscmp(command, expected) == 0, "register the quoted executable for silent startup");
+        ASSERT_TRUE(config_set_startup_enabled(false) && !config_startup_enabled(), "remove the startup entry");
+        ASSERT_TRUE(config_set_startup_enabled(false), "disable startup when its entry is already absent");
+        ASSERT_TRUE(RegOverridePredefKey(HKEY_CURRENT_USER, NULL) == ERROR_SUCCESS, "restore HKCU mapping");
+    }
+    RegCloseKey(root);
+    RegDeleteTreeW(HKEY_CURRENT_USER, fixture);
+}
+
 static void test_config_persistence(void) {
     wchar_t tmp_dir[MAX_PATH] = {0};
     wchar_t cfg_path[MAX_PATH] = {0};
@@ -340,6 +371,7 @@ static void test_strict_triple_spaces(void) {
 
 int main(int argc, char **argv) {
     test_json_parser_and_escaper();
+    test_startup_registration();
     test_config_persistence();
     test_llm_url_and_parsing();
     test_default_thinking_options();
